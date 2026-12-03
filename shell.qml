@@ -12,6 +12,8 @@ import qs.modules.areapicker
 import qs.modules.background
 import qs.modules.drawers
 import qs.modules.lock
+import qs.modules.overview
+import qs.modules.polkit
 import qs.daemons
 
 ShellRoot {
@@ -24,6 +26,7 @@ ShellRoot {
         Notifs;
         Players;
         Brightness;
+        Schemes;
         Weather.reload();
 
         if (GlobalConfig.utilities.vpn.enabled)
@@ -44,6 +47,9 @@ ShellRoot {
     Background {}
     Drawers {}
     AreaPicker {}
+    Polkit {} // Fork: polkit agent (replaces hyprpolkitagent)
+    Switcher {} // Fork: Alt+Tab window switcher
+    Overview {} // Fork: Super+Tab workspace overview
     Lock {
         id: lock
     }

@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
+import Caelestia
 import Caelestia.I18n
 import Caelestia.Services
 import qs.components.misc
@@ -65,6 +66,14 @@ Singleton {
         dispatch(`hl.dsp.focus({ workspace = ${luaString(String(ws))} })`);
     }
 
+    function focusWindow(toplevel: HyprlandToplevel): void {
+        dispatch(`hl.dsp.focus({ window = "address:0x${toplevel.address}" })`);
+    }
+
+    function focusedScreen(): ShellScreen {
+        return Quickshell.screens.find(s => Hyprland.monitorFor(s) === Hyprland.focusedMonitor) ?? null;
+    }
+
     function toggleSpecial(name: string): void {
         dispatch(`hl.dsp.workspace.toggle_special(${luaString(trimWsName(name))})`);
     }
@@ -118,6 +127,26 @@ Singleton {
             return true;
 
         return ipc.tags?.some(tag => ignoredTags.includes(tag.replace(/\*$/, ""))) ?? false;
+    }
+
+    // A monitor's size in layout coordinates (what window positions use): scaled, and turned for odd (90°/270°) transforms
+    function logicalSize(monitor: HyprlandMonitor): size {
+        const w = (monitor?.width ?? 1920) / (monitor?.scale ?? 1);
+        const h = (monitor?.height ?? 1080) / (monitor?.scale ?? 1);
+        return (monitor?.lastIpcObject.transform ?? 0) % 2 ? Qt.size(h, w) : Qt.size(w, h);
+    }
+
+    // Addresses of the numbered workspaces that are occupied (plus the active one) as the bar shows them: up to `shown`,
+    // in a window that keeps the active one
+    function occupiedWorkspaces(monitor: HyprlandMonitor, shown: int, perMonitor: bool, ignoredTags: list<string>): list<string> {
+        const activeWs = monitor?.activeWorkspace?.address ?? "";
+        const occupied = workspaces.values.filter(w => Number.isInteger(Number(w.address)) && (!perMonitor || w.monitor === monitor) && (w.address === activeWs || w.toplevels.values.some(t => !isToplevelIgnored(t, ignoredTags))));
+        const currentIdx = occupied.findIndex(w => w.address === activeWs);
+        // Fork: the active one isn't numbered (a named workspace): show the first ones, not none
+        const end = currentIdx < 0 ? Math.min(shown, occupied.length) : CUtils.clamp(currentIdx + 1, Math.min(shown, occupied.length), occupied.length);
+        const start = Math.max(0, end - shown);
+
+        return occupied.slice(start, end).map(w => w.address);
     }
 
     function reloadDynamicConfs(): void {

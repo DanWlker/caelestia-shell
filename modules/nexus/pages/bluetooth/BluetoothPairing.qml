@@ -54,6 +54,31 @@ PageBase {
             target: root.pairingDevice
         }
 
+        // Fork: search devices by name or address
+        StyledTextField {
+            id: searchField
+
+            Layout.fillWidth: true
+            Layout.bottomMargin: Tokens.spacing.medium
+            placeholderText: Tr.tr("Search devices")
+            leadingIcon: "search"
+            trailingIcon: text ? "close" : ""
+            trailingIconInteractive: true
+            inputMethodHints: Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText
+            onTrailingIconClicked: {
+                text = "";
+                forceActiveFocus();
+            }
+            Keys.onEscapePressed: event => {
+                if (text) {
+                    text = "";
+                    event.accepted = true;
+                } else {
+                    event.accepted = false;
+                }
+            }
+        }
+
         ConnectedRect {
             Layout.fillWidth: true
             implicitHeight: headerText.implicitHeight + Tokens.padding.medium * 2
@@ -81,11 +106,14 @@ PageBase {
             extraHeight: scanIndicator.implicitHeight
             last: true
             placeholderIcon: "bluetooth_searching"
-            placeholderText: Tr.tr("Searching for devices…")
+            placeholderText: searchField.text.trim() ? Tr.tr("No devices match \"%1\"").arg(searchField.text.trim()) : Tr.tr("Searching for devices…")
             list.anchors.top: scanIndicator.bottom
 
             model: ScriptModel {
-                values: Bluetooth.devices.values.filter(d => !d.paired).sort((a, b) => (b.pairing - a.pairing) || (!a.deviceName - !b.deviceName) || a.name.localeCompare(b.name) || a.address.localeCompare(b.address))
+                values: {
+                    const search = searchField.text.trim().toLowerCase();
+                    return Bluetooth.devices.values.filter(d => !d.paired && (!search || d.name.toLowerCase().includes(search) || d.address.toLowerCase().includes(search))).sort((a, b) => (b.pairing - a.pairing) || (!a.deviceName - !b.deviceName) || a.name.localeCompare(b.name) || a.address.localeCompare(b.address)); // qmllint disable unresolved-type
+                }
             }
 
             delegate: Item {

@@ -1,9 +1,19 @@
 #include "qalculator.hpp"
 
+#include <qdir.h>
+#include <qfileinfo.h>
+#include <qloggingcategory.h>
+#include <qnetworkaccessmanager.h>
+#include <qnetworkreply.h>
+#include <qnetworkrequest.h>
+#include <qsavefile.h>
 #include <qstringlist.h>
 #include <qtconcurrentrun.h>
+#include <qthreadpool.h>
 
 #include <libqalculate/qalculate.h>
+
+#include <ctime>
 
 #include "util/i18n.hpp"
 
@@ -11,6 +21,16 @@ namespace caelestia::shell {
 
 using Qt::StringLiterals::operator""_s;
 using util::i18n::mark;
+
+Q_LOGGING_CATEGORY(lcQalculator, "caelestia.qalculator", QtInfoMsg)
+
+namespace {
+
+// Fork: currency rates older than this are downloaded again, checked each time the launcher's calculator opens
+constexpr time_t RATES_MAX_AGE = 24 * 60 * 60;
+constexpr int RATES_TIMEOUT_MS = 15000;
+
+} // namespace
 
 QMutex Qalculator::s_calculatorMutex;
 
@@ -24,6 +44,57 @@ Qalculator::Qalculator(QObject* parent)
         CALCULATOR->loadExchangeRates();
         CALCULATOR->loadGlobalDefinitions();
         CALCULATOR->loadLocalDefinitions();
+    }
+}
+
+void Qalculator::refreshExchangeRates() {
+    const auto now = std::time(nullptr);
+    if (m_ratesDownloads > 0) // one download at a time
+        return;
+
+    QList<QPair<QUrl, QString>> sources;
+    {
+        const QMutexLocker locker(&s_calculatorMutex);
+        if (now - CALCULATOR->getExchangeRatesTime() < RATES_MAX_AGE)
+            return;
+        for (int i = 1;; ++i) {
+            const auto url = CALCULATOR->getExchangeRatesUrl(i);
+            if (url.empty())
+                break;
+            sources.append(
+                { QUrl(QString::fromStdString(url)), QString::fromStdString(CALCULATOR->getExchangeRatesFileName(i)) });
+        }
+    }
+
+    // Fork: downloaded here rather than with libqalculate's fetchExchangeRates, which has to hold the calculator lock
+    // (it reports through the shared message queue), so every calculation waited for it: up to 15 s on a network that
+    // hangs. The files are swapped in whole, then loaded under the lock, which is quick
+    m_ratesDownloads = static_cast<int>(sources.size());
+    if (!m_network)
+        m_network = new QNetworkAccessManager(this);
+
+    for (const auto& [url, file] : std::as_const(sources)) {
+        QNetworkRequest request(url);
+        request.setTransferTimeout(RATES_TIMEOUT_MS);
+        auto* reply = m_network->get(request);
+        connect(reply, &QNetworkReply::finished, this, [this, reply, file] {
+            reply->deleteLater();
+            QSaveFile out(file);
+            if (reply->error() != QNetworkReply::NoError || !QDir().mkpath(QFileInfo(file).path()) ||
+                !out.open(QIODevice::WriteOnly) || out.write(reply->readAll()) < 0 || !out.commit()) {
+                qCWarning(lcQalculator) << "Failed to download exchange rates from" << reply->url().toString() << ":"
+                                        << reply->errorString() << "- retrying next time the calculator opens";
+            }
+
+            if (--m_ratesDownloads > 0)
+                return;
+            // Load whatever arrived, even if a source failed: the others are newer than what's loaded
+            QThreadPool::globalInstance()->start([] {
+                const QMutexLocker locker(&s_calculatorMutex);
+                CALCULATOR->loadExchangeRates();
+                CALCULATOR->clearMessages();
+            });
+        });
     }
 }
 
@@ -90,18 +161,20 @@ QPair<QString, QString> Qalculator::evaluate(const QString& expr) {
         CALCULATOR->nextMessage();
     }
 
-    if (!messages.isEmpty()) {
-        const auto joined = messages.join(u"; "_s);
-        if (hasError)
-            // TRANSLATORS: %1 = a message from Qalculate, we don't translate it
-            return { mark(u"error: %1"_s, { joined }), joined };
-        if (hasWarning)
-            // TRANSLATORS: %1 = a message from Qalculate, we don't translate it
-            return { mark(u"warning: %1"_s, { joined }), joined };
-        return { joined, joined };
-    }
+    const auto answer = u"%1 = %2"_s.arg(QString::fromStdString(parsed), QString::fromStdString(result));
+    if (messages.isEmpty())
+        return { answer, QString::fromStdString(result) };
 
-    return { u"%1 = %2"_s.arg(parsed).arg(result), QString::fromStdString(result) };
+    const auto joined = messages.join(u"; "_s);
+    if (hasError)
+        // TRANSLATORS: %1 = a message from Qalculate, we don't translate it
+        return { mark(u"error: %1"_s, { joined }), joined };
+    // Fork: a warning or note comes with a result (e.g. log(-1), or currency on old rates), so show and copy the result
+    // with the message beside it. Upstream showed and copied only the message
+    if (hasWarning)
+        // TRANSLATORS: %1 = calculation and result, %2 = a message from Qalculate, we don't translate it
+        return { mark(u"%1 (warning: %2)"_s, { answer, joined }), QString::fromStdString(result) };
+    return { u"%1 (%2)"_s.arg(answer, joined), QString::fromStdString(result) };
 }
 
 void Qalculator::applyResult(quint64 gen, const QPair<QString, QString>& result) {

@@ -5,6 +5,10 @@
 #include <qpair.h>
 #include <qqmlintegration.h>
 
+#include <ctime>
+
+class QNetworkAccessManager;
+
 namespace caelestia::shell {
 
 class Qalculator : public QObject {
@@ -21,6 +25,9 @@ public:
 
     [[nodiscard]] Q_INVOKABLE static QString eval(const QString& expr, bool printExpr = true);
     Q_INVOKABLE void evalAsync(const QString& expr);
+    // Downloads currency rates if they are over a day old, without blocking calculations. Called when the launcher's
+    // calculator opens; a failed download is simply tried again on the next call
+    Q_INVOKABLE void refreshExchangeRates();
 
     [[nodiscard]] QString result() const;
     [[nodiscard]] QString rawResult() const;
@@ -44,6 +51,8 @@ private:
     QString m_rawResult;
     bool m_busy = false;
     quint64 m_generation = 0;
+    QNetworkAccessManager* m_network = nullptr;
+    int m_ratesDownloads = 0; // still running
 };
 
 } // namespace caelestia::shell

@@ -37,17 +37,6 @@ class DesktopClock : public settings::ObjectNode {
     CONFIG_SUBOBJECT(DesktopClockShadow, shadow)
 };
 
-class BackgroundVisualiser : public settings::ObjectNode {
-    CONFIG_NODE(BackgroundVisualiser, settings::ObjectNode)
-
-    CONFIG_PROPERTY(bool, enabled, false)
-    CONFIG_PROPERTY(bool, autoHide, true)
-    CONFIG_PROPERTY(bool, blur, false)
-    CONFIG_PROPERTY(qreal, rounding, 1)
-    CONFIG_PROPERTY(qreal, spacing, 1)
-    CONFIG_PROPERTY(qreal, centerGap, 0.2)
-};
-
 class BackgroundConfig : public settings::ObjectNode {
     CONFIG_NODE(BackgroundConfig, settings::ObjectNode)
 
@@ -55,7 +44,6 @@ class BackgroundConfig : public settings::ObjectNode {
     CONFIG_PROPERTY(bool, wallpaperEnabled, true)
     CONFIG_ENUM_PROPERTY(WallpaperTransition, wallpaperTransition, WallpaperTransition::Crossfade)
     CONFIG_SUBOBJECT(DesktopClock, desktopClock)
-    CONFIG_SUBOBJECT(BackgroundVisualiser, visualiser)
 };
 
 } // namespace caelestia::shell::config

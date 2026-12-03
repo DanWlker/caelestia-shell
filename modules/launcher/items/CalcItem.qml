@@ -11,24 +11,56 @@ Item {
     id: root
 
     required property var list
-    readonly property string math: list.search.text.slice(`${GlobalConfig.launcher.actionPrefix}calc `.length)
+    // Fork: "=" is a shortcut for the calc action
+    readonly property string math: {
+        const text = list.search.text;
+        const calcPrefix = `${GlobalConfig.launcher.actionPrefix}calc `;
+        return text.startsWith(calcPrefix) ? text.slice(calcPrefix.length) : text.slice(1);
+    }
+
+    // Fork: Enter waits for the answer to what's typed now (upstream copied whatever result came last, which could be
+    // for the expression before the last keystroke, or from an earlier session when nothing is typed)
+    property bool copyPending
 
     function onClicked(): void {
-        Quickshell.execDetached(["wl-copy", Qalculator.rawResult]);
+        if (!math)
+            return;
+        copyPending = true;
+        copyWhenReady();
+    }
+
+    function copyWhenReady(): void {
+        if (!copyPending || Qalculator.busy)
+            return;
+        copyPending = false;
+        Quickshell.execDetached(["wl-copy", "--", Qalculator.rawResult]); // "--": a negative answer isn't an option
         root.list.screenState.launcher = false;
     }
 
+    // Fork: opening the calculator (typing "=" or ">calc ") downloads currency rates if they're over a day old
+    Component.onCompleted: Qalculator.refreshExchangeRates()
+
     onMathChanged: {
+        copyPending = false; // Enter applies to the expression it was pressed on, not one typed after
         if (math.length > 0)
             Qalculator.evalAsync(math);
     }
 
     implicitHeight: Tokens.sizes.launcher.itemHeight
 
+    Connections {
+        function onBusyChanged(): void {
+            root.copyWhenReady();
+        }
+
+        target: Qalculator
+    }
+
     anchors.left: parent?.left
     anchors.right: parent?.right
 
     StateLayer {
+        disabled: !root.math // nothing to copy yet
         radius: Tokens.rounding.large
         onClicked: root.onClicked()
     }
@@ -51,7 +83,7 @@ Item {
             id: result
 
             color: {
-                if (text.includes("error: ") || text.includes("warning: "))
+                if (text.includes("error: ")) // a warning comes with an answer (Qalculator.evaluate)
                     return Colours.palette.m3error;
                 if (!root.math)
                     return Colours.palette.m3onSurfaceVariant;
@@ -63,66 +95,6 @@ Item {
 
             Layout.fillWidth: true
             Layout.alignment: Qt.AlignVCenter
-        }
-
-        StyledRect {
-            color: Colours.palette.m3tertiary
-            radius: Tokens.rounding.large
-            clip: true
-
-            implicitWidth: (stateLayer.containsMouse ? label.implicitWidth + label.anchors.rightMargin : 0) + icon.implicitWidth + Tokens.padding.medium * 2
-            implicitHeight: Math.max(label.implicitHeight, icon.implicitHeight) + Tokens.padding.small
-
-            Layout.alignment: Qt.AlignVCenter
-
-            StateLayer {
-                id: stateLayer
-
-                onClicked: {
-                    Quickshell.execDetached([...GlobalConfig.general.apps.terminal, "fish", "-C", `exec qalc -i '${root.math}'`]);
-                    root.list.screenState.launcher = false;
-                }
-
-                color: Colours.palette.m3onTertiary
-            }
-
-            StyledText {
-                id: label
-
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.right: icon.left
-                anchors.rightMargin: Tokens.spacing.small
-
-                text: Tr.tr("Open in calculator")
-                color: Colours.palette.m3onTertiary
-                font: Tokens.font.label.medium
-
-                opacity: stateLayer.containsMouse ? 1 : 0
-
-                Behavior on opacity {
-                    Anim {
-                        type: Anim.DefaultEffects
-                    }
-                }
-            }
-
-            MaterialIcon {
-                id: icon
-
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.right: parent.right
-                anchors.rightMargin: Tokens.padding.medium
-
-                text: "open_in_new"
-                color: Colours.palette.m3onTertiary
-                fontStyle: Tokens.font.icon.large
-            }
-
-            Behavior on implicitWidth {
-                Anim {
-                    type: Anim.Emphasized
-                }
-            }
         }
     }
 }
