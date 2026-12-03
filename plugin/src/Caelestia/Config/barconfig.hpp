@@ -118,6 +118,8 @@ class BarConfig : public settings::ObjectNode {
     CONFIG_LIST(EntryList, statusIcons,
         DEFAULT_ARG({
             LIST_ENTRY(lockStatus, true),
+            LIST_ENTRY(privacy, true),
+            LIST_ENTRY(failedUnits, true),
             LIST_ENTRY(audio, false),
             LIST_ENTRY(microphone, false),
             LIST_ENTRY(kbLayout, false),

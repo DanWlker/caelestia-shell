@@ -58,6 +58,8 @@ StyledListView {
                 return "calc";
             if (text.startsWith(`${prefix}scheme `))
                 return "scheme";
+            if (text.startsWith(`${prefix}places `))
+                return "places";
 
             return "actions";
         }
@@ -77,6 +79,8 @@ StyledListView {
             return [0];
         case "scheme":
             return Schemes.query(text);
+        case "places":
+            return Places.query(text);
         default:
             return Apps.search(text);
         }
@@ -137,6 +141,13 @@ StyledListView {
 
             PropertyChanges {
                 root.delegate: calcItem
+            }
+        },
+        State {
+            name: "places"
+
+            PropertyChanges {
+                root.delegate: actionItem
             }
         },
         State {

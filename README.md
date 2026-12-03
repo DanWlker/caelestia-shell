@@ -586,6 +586,14 @@ For example, to automatically hide the bar on the monitor named `DP-1`:
                 "enabled": true
             },
             {
+                "id": "privacy",
+                "enabled": true
+            },
+            {
+                "id": "failedUnits",
+                "enabled": true
+            },
+            {
                 "id": "audio",
                 "enabled": false
             },
@@ -707,6 +715,14 @@ For example, to automatically hide the bar on the monitor named `DP-1`:
                 "icon": "palette",
                 "description": "Change the current colour scheme",
                 "command": ["autocomplete", "scheme"],
+                "enabled": true,
+                "dangerous": false
+            },
+            {
+                "name": "Places",
+                "icon": "folder",
+                "description": "Open a folder or bookmark in the file manager",
+                "command": ["autocomplete", "places"],
                 "enabled": true,
                 "dangerous": false
             },

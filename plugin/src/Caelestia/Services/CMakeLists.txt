@@ -11,6 +11,7 @@ qml_module(caelestia-services
         diskinfo.cpp
         storage.cpp
         sessionmanager.cpp
+        failedunits.cpp
         networkusage.cpp
         hyprdevices.cpp
         hyprextras.cpp

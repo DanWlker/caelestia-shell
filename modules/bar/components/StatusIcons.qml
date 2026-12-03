@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Caelestia.Config
+import Caelestia.Services
 import qs.components
 import qs.services
 import qs.utils
@@ -37,6 +38,10 @@ StyledRect {
     function collapsed(entry: var): bool {
         if (entry.id === "lockStatus")
             return !Hypr.capsLock && !Hypr.numLock;
+        if (entry.id === "privacy")
+            return !Privacy.active;
+        if (entry.id === "failedUnits")
+            return FailedUnits.units.length === 0;
         return false;
     }
 
@@ -131,6 +136,33 @@ StyledRect {
                     delegate: EntryWrapper {
                         BluetoothStatus {
                             colour: root.colour
+                        }
+                    }
+                }
+                DelegateChoice {
+                    roleValue: "privacy"
+                    delegate: EntryWrapper {
+                        PrivacyStatus {}
+                    }
+                }
+                DelegateChoice {
+                    roleValue: "failedUnits"
+                    delegate: EntryWrapper {
+                        id: failedEntry
+
+                        // Fork: takes no room while no service has failed
+                        Item {
+                            implicitWidth: failedIcon.implicitWidth
+                            implicitHeight: failedEntry.present ? failedIcon.implicitHeight : 0
+                            visible: implicitHeight > 0
+
+                            MaterialIcon {
+                                id: failedIcon
+
+                                text: "error"
+                                color: Colours.palette.m3error
+                                fill: 1
+                            }
                         }
                     }
                 }

@@ -34,6 +34,7 @@ Singleton {
     }
 
     function shortenHome(path: string): string {
-        return path.replace(home, "~");
+        // Only a leading home folder: not /mnt/home/user, nor /home/user2
+        return path === home || path.startsWith(`${home}/`) ? `~${path.slice(home.length)}` : path;
     }
 }

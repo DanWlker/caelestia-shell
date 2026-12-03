@@ -15,7 +15,9 @@ PageBase {
             microphone: Tr.tr("Microphone"),
             network: Tr.tr("Network"),
             bluetooth: Tr.tr("Bluetooth"),
-            battery: Tr.tr("Battery")
+            battery: Tr.tr("Battery"),
+            privacy: Tr.tr("Microphone, camera and screen in use"),
+            failedUnits: Tr.tr("Failed services")
         })
 
     title: Tr.tr("Status icons")

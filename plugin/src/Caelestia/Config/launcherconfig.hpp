@@ -67,6 +67,12 @@ class LauncherConfig : public settings::ObjectNode {
                 { u"command"_s, QStringList{ u"autocomplete"_s, u"scheme"_s } },
             }),
             vmap({
+                { u"name"_s, markCtx(u"Places"_s, u"launcher action"_s) },
+                { u"icon"_s, u"folder"_s },
+                { u"description"_s, mark(u"Open a folder or bookmark in the file manager"_s) },
+                { u"command"_s, QStringList{ u"autocomplete"_s, u"places"_s } },
+            }),
+            vmap({
                 { u"name"_s, markCtx(u"Wallpaper"_s, u"launcher action"_s) },
                 { u"icon"_s, u"image"_s },
                 { u"description"_s, mark(u"Change the current wallpaper"_s) },

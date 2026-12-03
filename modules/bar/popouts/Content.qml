@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Services.SystemTray
 import Caelestia.Config
+import Caelestia.Services
 import qs.components
 import qs.services
 import qs.modules.bar.popouts.kblayout
@@ -120,6 +121,18 @@ Item {
         }
 
         Popout {
+            name: "privacy"
+            empty: !Privacy.active
+            sourceComponent: PrivacyPopout {}
+        }
+
+        Popout {
+            name: "failedunits"
+            empty: FailedUnits.units.length === 0
+            sourceComponent: FailedUnitsPopout {}
+        }
+
+        Popout {
             name: "lockstatus"
             sourceComponent: LockStatus {}
         }
@@ -166,6 +179,13 @@ Item {
         required property string name
         readonly property bool shouldBeActive: root.popouts.currentName === name
         property bool ready: true
+        // Fork: nothing left to show (e.g. the last failed service dismissed): closes it rather than staying open empty
+        property bool empty: false
+
+        onEmptyChanged: {
+            if (empty && shouldBeActive)
+                root.popouts.hasCurrent = false;
+        }
 
         anchors.centerIn: parent
 
